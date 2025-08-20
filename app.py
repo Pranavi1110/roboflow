@@ -1,46 +1,45 @@
-import cv2
 import os
+import cv2
+import time
 from inference_sdk import InferenceHTTPClient
 
-# Initialize client
+# Initialize Roboflow Client
 CLIENT = InferenceHTTPClient(
     api_url="https://serverless.roboflow.com",
     api_key="k2V3bNEH3WN48VR4TF1Y"
 )
 
-# Input and output paths
-input_image = "images/pot-2.jpg"
-output_dir = "results"
-os.makedirs(output_dir, exist_ok=True)
+# Input image
+image_path = "images/pot-2.jpg"
+image = cv2.imread(image_path)
 
 # Run inference
-result = CLIENT.infer(input_image, model_id="pothole-detection-bqu6s-dwjbo/1")
+result = CLIENT.infer(image_path, model_id="pothole-detection-bqu6s-dwjbo/1")
 
-# Load the original image
-image = cv2.imread(input_image)
+# Create results folder if it doesn't exist
+os.makedirs("results", exist_ok=True)
+
+# Generate unique filename using timestamp
+output_filename = f"results/detected_{int(time.time())}.jpg"
 
 # Draw bounding boxes
-for pred in result['predictions']:
-    x, y, w, h = int(pred['x']), int(pred['y']), int(pred['width']), int(pred['height'])
-    confidence = pred['confidence']
-    label = pred['class']
+for pred in result["predictions"]:
+    x, y = int(pred["x"]), int(pred["y"])
+    w, h = int(pred["width"]), int(pred["height"])
+    confidence = pred["confidence"]
+    label = f"{pred['class']} {confidence:.2f}"
 
-    # Convert (x,y,w,h) center format to (x1,y1,x2,y2)
-    x1 = int(x - w / 2)
-    y1 = int(y - h / 2)
-    x2 = int(x + w / 2)
-    y2 = int(y + h / 2)
+    # Calculate top-left and bottom-right
+    x1, y1 = x - w // 2, y - h // 2
+    x2, y2 = x + w // 2, y + h // 2
 
     # Draw rectangle
     cv2.rectangle(image, (x1, y1), (x2, y2), (0, 255, 0), 2)
-
-    # Add label + confidence
-    text = f"{label}: {confidence:.2f}"
-    cv2.putText(image, text, (x1, y1 - 10),
+    # Put label
+    cv2.putText(image, label, (x1, y1 - 10),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
 
 # Save result
-output_path = os.path.join(output_dir, "detected.jpg")
-cv2.imwrite(output_path, image)
+cv2.imwrite(output_filename, image)
 
-print(f"✅ Detection saved at {output_path}")
+print(f"✅ Detection saved to {output_filename}")
